@@ -18,7 +18,7 @@
             --input-bg: #ffffff;
             --sense-bg: #ffffff;
             --trans-item-bg: #f8f9fa;
-            --hover-bg: #ebf5fb; /* New for search results */
+            --hover-bg: #ebf5fb;
             --error-bg: #fdedec;
             --error-text: #c0392b;
         }
@@ -35,7 +35,7 @@
             --input-bg: #2d2d2d;
             --sense-bg: #252525;
             --trans-item-bg: #2c2c2c;
-            --hover-bg: #2c3e50; /* New for search results */
+            --hover-bg: #2c3e50;
             --error-bg: #4a2c2c;
             --error-text: #e74c3c;
         }
@@ -122,7 +122,6 @@
         button.action-btn:hover { opacity: 0.9; transform: translateY(-1px); }
         button.action-btn:disabled { background-color: var(--text-secondary); cursor: not-allowed; transform: none; }
 
-        /* --- NEW SEARCH RESULTS LIST STYLES --- */
         .search-results-list {
             list-style: none;
             padding: 0;
@@ -132,7 +131,7 @@
             border-radius: 8px;
             max-height: 300px;
             overflow-y: auto;
-            display: none; /* Hidden by default */
+            display: none;
         }
 
         .search-item {
@@ -153,7 +152,6 @@
         .item-id { font-family: monospace; font-size: 0.8em; color: var(--accent-color); background: var(--tag-bg); padding: 2px 6px; border-radius: 4px;}
 
 
-        /* Results */
         .result-area { text-align: left; margin-top: 20px; border-top: 2px solid var(--border-color); padding-top: 20px; display: none; }
         
         .lemma-header { font-size: 2.8em; font-weight: bold; color: var(--primary-color); margin-bottom: 5px; line-height: 1.2; }
@@ -275,9 +273,7 @@
     Made with ❤️ by <a href="https://meta.wikimedia.org/wiki/User:Kuldeepburjbhalaike" target="_blank">Kuldeep</a><br>
     <a href="https://github.com/Kuldeepburjbhalaike/Lexeme-Explorer" target="_blank">Source Code</a> • Powered by <a href="https://wikidata.org/">Wikidata</a>
 </footer>
-
 <script>
-    /* --- THEME LOGIC --- */
     const themeToggle = document.getElementById('themeToggle');
     const userPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     if (userPrefersDark) document.documentElement.setAttribute('data-theme', 'dark');
@@ -288,7 +284,6 @@
         document.documentElement.setAttribute('data-theme', newTheme);
     });
 
-    /* --- MODE TOGGLE LOGIC --- */
     function toggleMode() {
         const mode = document.querySelector('input[name="mode"]:checked').value;
         const randomCtrl = document.getElementById('randomControls');
@@ -296,10 +291,9 @@
         const lblRandom = document.getElementById('lblRandom');
         const lblSearch = document.getElementById('lblSearch');
 
-        // Reset UI Areas
         document.getElementById('resultArea').style.display = 'none';
         document.getElementById('emptyState').style.display = 'none';
-        document.getElementById('searchResults').style.display = 'none'; // Hide list
+        document.getElementById('searchResults').style.display = 'none';
 
         if (mode === 'random') {
             randomCtrl.classList.add('active');
@@ -314,7 +308,6 @@
         }
     }
 
-    /* --- API & QUERY LOGIC --- */
     const SPARQL_ENDPOINT = "https://query.wikidata.org/sparql";
     const API_ENDPOINT = "https://www.wikidata.org/w/api.php";
 
@@ -327,14 +320,13 @@
         loader.style.display = 'block';
         emptyDiv.style.display = 'none';
         resultArea.style.display = 'none';
-        searchResultsList.style.display = 'none'; // Clear List
+        searchResultsList.style.display = 'none';
         searchResultsList.innerHTML = '';
         document.getElementById('sensesContainer').innerHTML = '';
         document.getElementById('lexGender').style.display = 'none';
         document.getElementById('lexDerived').style.display = 'none';
     }
 
-    // --- MODE 1: SEARCH (Hybrid API + SPARQL) ---
     async function fetchBySearch() {
         let input = document.getElementById('searchInput').value.trim();
         if (!input) return;
@@ -344,7 +336,6 @@
         resetUI();
 
         try {
-            // 1. Direct ID Search (Skip list, go straight to detail)
             if (/^L?\d+$/i.test(input)) {
                 let lexemeId = input.toUpperCase();
                 if (!lexemeId.startsWith('L')) lexemeId = 'L' + lexemeId;
@@ -353,19 +344,16 @@
                 return;
             } 
             
-            // 2. Text Search (Global)
             loader.textContent = `Searching for "${input}"...`;
             
-            // We use 'en' as a broad fallback, but remove strict language constraints
-            // so it returns matches from all languages.
             const searchParams = new URLSearchParams({
                 action: 'wbsearchentities',
                 format: 'json',
                 origin: '*',
                 search: input,
                 type: 'lexeme',
-                language: 'en', // Base context (matches lemmas broadly)
-                limit: 50       // INCREASED LIMIT to show multiple results
+                language: 'en',
+                limit: 50
             });
 
             const apiRes = await fetch(`${API_ENDPOINT}?${searchParams.toString()}`);
@@ -375,14 +363,12 @@
                 throw new Error(`No Lexeme found for <strong>"${input}"</strong>.`);
             }
 
-            // RENDER THE LIST OF RESULTS
-            loader.style.display = 'none'; // Stop loading text
+            loader.style.display = 'none';
             searchResultsList.style.display = 'block';
 
             apiData.search.forEach(item => {
                 const li = document.createElement('li');
                 li.className = 'search-item';
-                // Description fallback
                 const description = item.description || "No description available";
                 
                 li.innerHTML = `
@@ -393,9 +379,8 @@
                     <span class="item-id">${item.id}</span>
                 `;
                 
-                // Add click handler to load details
                 li.onclick = () => {
-                    searchResultsList.style.display = 'none'; // Hide list
+                    searchResultsList.style.display = 'none';
                     loader.style.display = 'block';
                     loader.textContent = `Loading ${item.label} (${item.id})...`;
                     loadLexemeDetails(item.id);
@@ -414,7 +399,6 @@
         }
     }
 
-    // Helper: Loads SPARQL details for a specific ID
     async function loadLexemeDetails(lexemeId) {
         try {
             const query = getLexemeQuery(`BIND(wd:${lexemeId} AS ?lexeme)`);
@@ -432,7 +416,6 @@
         }
     }
 
-    // --- MODE 2: RANDOM FETCH (SPARQL Only) ---
     async function fetchRandomLexeme() {
         const langSelect = document.getElementById('languageSelect');
         const catSelect = document.getElementById('categorySelect');
@@ -490,7 +473,6 @@
         }
     }
 
-    // --- SHARED: QUERY BUILDER ---
     function getLexemeQuery(selector) {
         return `
             SELECT ?lexeme ?lemma ?categoryLabel ?sense ?gloss ?concept ?synonymLemma 
@@ -541,7 +523,6 @@
         `;
     }
 
-    // --- SHARED: RENDERER ---
     function renderLexeme(bindings) {
         const uniqueSenses = {};
         const firstResult = bindings[0];
@@ -553,7 +534,6 @@
         document.getElementById('lexId').textContent = lexemeId;
         document.getElementById('lemmaLink').href = lexemeUri;
 
-        // Render Gender
         const genderEl = document.getElementById('lexGender');
         if (firstResult.genderLabel) {
             genderEl.innerHTML = `⚤ <strong>${firstResult.genderLabel.value}</strong>`;
@@ -562,7 +542,6 @@
             genderEl.style.display = 'none';
         }
 
-        // Render Derived From
         const derivedEl = document.getElementById('lexDerived');
         if (firstResult.derivedLemma) {
             derivedEl.innerHTML = `↘ Derived from: <strong>${firstResult.derivedLemma.value}</strong>`;
@@ -587,11 +566,12 @@
             
             if (row.synonymLemma) uniqueSenses[senseId].synonyms.add(row.synonymLemma.value);
             
-            if (row.transEn) uniqueSenses[senseId].translations.add({lang: "EN", text: row.transEn.value});
-            if (row.transHi) uniqueSenses[senseId].translations.add({lang: "HI", text: row.transHi.value});
-            if (row.transPa) uniqueSenses[senseId].translations.add({lang: "PA", text: row.transPa.value});
-            if (row.transUr) uniqueSenses[senseId].translations.add({lang: "UR", text: row.transUr.value});
-            if (row.transFa) uniqueSenses[senseId].translations.add({lang: "FA", text: row.transFa.value});
+            // FIX: Using JSON.stringify ensures duplicates are removed correctly
+            if (row.transEn) uniqueSenses[senseId].translations.add(JSON.stringify({lang: "EN", text: row.transEn.value}));
+            if (row.transHi) uniqueSenses[senseId].translations.add(JSON.stringify({lang: "HI", text: row.transHi.value}));
+            if (row.transPa) uniqueSenses[senseId].translations.add(JSON.stringify({lang: "PA", text: row.transPa.value}));
+            if (row.transUr) uniqueSenses[senseId].translations.add(JSON.stringify({lang: "UR", text: row.transUr.value}));
+            if (row.transFa) uniqueSenses[senseId].translations.add(JSON.stringify({lang: "FA", text: row.transFa.value}));
         });
 
         const container = document.getElementById('sensesContainer');
@@ -606,9 +586,12 @@
                 
                 let synonymsHtml = sense.synonyms.size ? Array.from(sense.synonyms).join(", ") : "<span style='color: var(--text-secondary)'>None</span>";
                 let transHtml = "";
+                
                 if (sense.translations.size) {
                     transHtml = "<div class='trans-grid'>";
-                    sense.translations.forEach(t => {
+                    // FIX: Parse JSON back to object for rendering
+                    sense.translations.forEach(jsonStr => {
+                        const t = JSON.parse(jsonStr);
                         transHtml += `<div class="trans-item"><span class="lang-code">${t.lang}</span> ${t.text}</div>`;
                     });
                     transHtml += "</div>";
