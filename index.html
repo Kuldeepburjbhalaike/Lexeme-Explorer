@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wikidata Lexeme Explorer</title>
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            /* Light Theme (Default) */
+            --primary-color: #2c3e50;
+            --accent-color: #2980b9;
+            --bg-color: #f4f6f7;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --text-secondary: #7f8c8d;
+            --tag-bg: #ecf0f1;
+            --border-color: #e0e0e0;
+            --input-bg: #ffffff;
+            --sense-bg: #ffffff;
+            --trans-item-bg: #f8f9fa;
+            --error-bg: #fdedec;
+            --error-text: #c0392b;
+        }
+
+        /* Dark Theme Overrides */
+        [data-theme="dark"] {
+            --primary-color: #ecf0f1;
+            --accent-color: #5dade2;
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --text-secondary: #b0b3b8;
+            --tag-bg: #2c3e50;
+            --border-color: #333;
+            --input-bg: #2d2d2d;
+            --sense-bg: #252525;
+            --trans-item-bg: #2c2c2c;
+            --error-bg: #4a2c2c;
+            --error-text: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 700px;
+            text-align: center;
+            transition: background-color 0.3s;
+            position: relative;
+        }
+
+        /* Theme Toggle Button */
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.5rem;
+            padding: 5px;
+            border-radius: 50%;
+            transition: transform 0.2s;
+        }
+        .theme-toggle:hover { transform: scale(1.1); background-color: var(--tag-bg); }
+
+        h1 { margin-top: 0; color: var(--primary-color); }
+        
+        .controls {
+            display: flex; gap: 15px; justify-content: center;
+            margin-bottom: 20px; flex-wrap: wrap; align-items: flex-end;
+        }
+
+        .control-group { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+        .control-label { font-size: 0.85em; color: var(--text-secondary); margin-bottom: 5px; font-weight: 600; }
+
+        select { 
+            padding: 10px 14px; border-radius: 8px; 
+            border: 1px solid var(--border-color); 
+            font-size: 15px; height: 42px; 
+            background: var(--input-bg); color: var(--text-color);
+        }
+
+        button.action-btn {
+            padding: 10px 20px; border-radius: 8px; border: none; font-size: 15px; height: 42px;
+            background-color: var(--accent-color); color: white; cursor: pointer; font-weight: 600; transition: all 0.2s;
+        }
+        button.action-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        button.action-btn:disabled { background-color: var(--text-secondary); cursor: not-allowed; transform: none; }
+
+        /* Results */
+        .result-area { text-align: left; margin-top: 20px; border-top: 2px solid var(--border-color); padding-top: 20px; display: none; }
+        
+        .lemma-header { font-size: 2.8em; font-weight: bold; color: var(--primary-color); margin-bottom: 5px; line-height: 1.2; }
+        
+        .lex-meta-row {
+            display: flex; gap: 10px; margin-bottom: 15px; color: var(--text-secondary); font-size: 0.9em; flex-wrap: wrap;
+        }
+        .meta-tag {
+            background: var(--tag-bg); padding: 4px 10px; border-radius: 6px;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .meta-tag strong { color: var(--accent-color); }
+        .lex-id { font-family: monospace; }
+
+        /* Sense Blocks */
+        .sense-block {
+            background: var(--sense-bg); border: 1px solid var(--border-color); padding: 20px; border-radius: 10px; margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02); position: relative; overflow: hidden;
+        }
+        .sense-block::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--accent-color); }
+        
+        .sense-gloss { font-size: 1.2em; font-weight: 500; margin-bottom: 12px; color: var(--primary-color);}
+        .meta-group { margin-top: 12px; font-size: 0.95em; line-height: 1.5; }
+        .meta-label { font-weight: 700; color: var(--text-secondary); font-size: 0.85em; text-transform: uppercase; }
+        
+        .trans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 6px; }
+        .trans-item { 
+            background: var(--trans-item-bg); border: 1px solid var(--border-color); 
+            padding: 4px 8px; border-radius: 4px; font-size: 0.9em; color: var(--text-color);
+        }
+        .lang-code { font-weight: bold; color: var(--accent-color); margin-right: 5px; }
+
+        /* States */
+        .loading { color: var(--text-secondary); font-style: italic; display: none; margin-top: 20px;}
+        
+        .empty-state { 
+            background: var(--error-bg); color: var(--error-text); 
+            padding: 20px; border-radius: 8px; border: 1px solid var(--error-text);
+            margin-top: 20px; display: none; 
+        }
+        .create-btn {
+            display: inline-block; margin-top: 10px; padding: 8px 15px;
+            background: var(--error-text); color: white; text-decoration: none;
+            border-radius: 6px; font-weight: bold; font-size: 0.9em;
+        }
+        
+        /* Links & Footer */
+        a { color: var(--accent-color); text-decoration: none; border-bottom: 1px dotted; }
+        a:hover { border-bottom-style: solid; }
+        
+        footer { margin-top: 40px; font-size: 0.9em; color: var(--text-secondary); text-align: center; line-height: 1.6; }
+        .heart { color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="theme-toggle" id="themeToggle" title="Toggle Theme">🌓</button>
+    
+    <h1>🎲 Lexeme Explorer</h1>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label class="control-label">Language</label>
+            <select id="languageSelect">
+                <option value="Q58635" selected>Punjabi (ਪੰਜਾਬੀ)</option>
+                <option value="Q1617">Urdu (اردو)</option>
+                <option value="Q9168">Persian (فارسی)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">Grammar Type</label>
+            <select id="categorySelect">
+                <option value="">Everything</option>
+                <option value="Q1084">Noun (ਨਾਂਵ)</option>
+                <option value="Q24905">Verb (ਕਿਰਿਆ)</option>
+                <option value="Q34698">Adjective (ਵਿਸ਼ੇਸ਼ਣ)</option>
+                <option value="Q187931">Phrase (ਵਾਕੰਸ਼)</option>
+                <option value="Q184457">Proverb (ਅਖਾਣ)</option>
+                <option value="Q184511">Idiom (ਮੁਹਾਵਰਾ)</option>
+            </select>
+        </div>
+
+        <button id="generateBtn" class="action-btn" onclick="fetchRandomLexeme()">🔄 Random</button>
+    </div>
+
+    <div id="loading" class="loading">Searching Wikidata...</div>
+    <div id="emptyState" class="empty-state"></div>
+
+    <div id="resultArea" class="result-area">
+        <div class="lemma-header">
+            <a id="lemmaLink" href="#" target="_blank"><span id="lemmaText"></span></a>
+        </div>
+        
+        <div class="lex-meta-row">
+            <span class="meta-tag lex-id">ID: <span id="lexId"></span></span>
+            <span class="meta-tag">📂 <span id="lexCategory"></span></span>
+            <span id="lexGender" class="meta-tag" style="display:none;"></span>
+            <span id="lexDerived" class="meta-tag" style="display:none;"></span>
+        </div>
+
+        <h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-top: 30px; color: var(--text-color);">Meanings & Translations</h3>
+        <div id="sensesContainer"></div>
+    </div>
+</div>
+
+<footer>
+    Made with <span class="heart">❤️</span> by Kuldeep<br>
+    <a href="#" target="_blank">View Source Code</a> • Data via <a href="https://query.wikidata.org/">Wikidata</a>
+</footer>
+
+<script>
+    /* --- THEME LOGIC --- */
+    const themeToggle = document.getElementById('themeToggle');
+    const userPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    
+    // Set initial theme based on system preference
+    if (userPrefersDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+    }
+
+    themeToggle.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', newTheme);
+    });
+
+    /* --- WIKIDATA LOGIC --- */
+    const ENDPOINT = "https://query.wikidata.org/sparql";
+
+    async function fetchRandomLexeme() {
+        const langSelect = document.getElementById('languageSelect');
+        const catSelect = document.getElementById('categorySelect');
+        const langQID = langSelect.value;
+        const catQID = catSelect.value;
+        
+        const btn = document.getElementById('generateBtn');
+        const loader = document.getElementById('loading');
+        const emptyDiv = document.getElementById('emptyState');
+        const resultArea = document.getElementById('resultArea');
+
+        // Reset UI
+        btn.disabled = true;
+        loader.style.display = 'block';
+        loader.textContent = "Searching Wikidata..."; // Generic message
+        emptyDiv.style.display = 'none';
+        resultArea.style.display = 'none';
+        document.getElementById('sensesContainer').innerHTML = '';
+        document.getElementById('lexGender').style.display = 'none';
+        document.getElementById('lexDerived').style.display = 'none';
+
+        try {
+            // STEP 1: COUNT (Internal only, not shown to user)
+            let categoryFilter = "";
+            if (catQID) {
+                categoryFilter = `?lexeme wikibase:lexicalCategory wd:${catQID} .`;
+            }
+
+            const countQuery = `
+                SELECT (COUNT(?lexeme) AS ?count) WHERE {
+                  ?lexeme dct:language wd:${langQID} .
+                  ${categoryFilter}
+                }
+            `;
+            
+            const countData = await runSPARQL(countQuery);
+            const totalItems = parseInt(countData.results.bindings[0].count.value);
+
+            if (totalItems === 0) {
+                const langName = langSelect.options[langSelect.selectedIndex].text;
+                const catName = catSelect.options[catSelect.selectedIndex].text;
+                const createLink = `https://www.wikidata.org/wiki/Special:NewLexeme?language=${langQID}&lexicalCategory=${catQID || "Q1084"}`;
+
+                emptyDiv.innerHTML = `
+                    <strong>No Data Found!</strong><br>
+                    Wikidata currently has 0 items for <em>${langName} + ${catName}</em>.<br><br>
+                    <a href="${createLink}" target="_blank" class="create-btn">➕ Create the first one!</a>
+                `;
+                emptyDiv.style.display = 'block';
+                return;
+            }
+
+            // STEP 2: RANDOM OFFSET
+            const randomOffset = Math.floor(Math.random() * totalItems);
+            
+            // STEP 3: FETCH DETAIL
+            const detailsQuery = `
+                SELECT ?lexeme ?lemma ?categoryLabel ?sense ?gloss ?concept ?synonymLemma 
+                       ?transEn ?transHi ?transPa ?transUr ?transFa 
+                       ?genderLabel ?derivedLemma WHERE {
+                  
+                  {
+                      SELECT ?lexeme WHERE {
+                        ?lexeme dct:language wd:${langQID} .
+                        ${categoryFilter}
+                      }
+                      LIMIT 1 OFFSET ${randomOffset}
+                  }
+
+                  ?lexeme wikibase:lemma ?lemma .
+                  
+                  OPTIONAL { 
+                    ?lexeme wikibase:lexicalCategory ?category .
+                    ?category rdfs:label ?categoryLabel . 
+                    FILTER(LANG(?categoryLabel) = "en") 
+                  }
+
+                  # GENDER (P5185)
+                  OPTIONAL {
+                    ?lexeme wdt:P5185 ?gender .
+                    ?gender rdfs:label ?genderLabel .
+                    FILTER(LANG(?genderLabel) = "en")
+                  }
+
+                  # DERIVED FROM (P5191)
+                  OPTIONAL {
+                    ?lexeme wdt:P5191 ?derived .
+                    ?derived wikibase:lemma ?derivedLemma .
+                  }
+
+                  # SENSES & TRANSLATIONS
+                  OPTIONAL {
+                      ?lexeme ontolex:sense ?sense .
+                      OPTIONAL { ?sense skos:definition ?gloss . FILTER(LANG(?gloss) = "en") }
+                      
+                      OPTIONAL {
+                        ?sense wdt:P5973 ?synonymSense .
+                        ?synonymSense ^ontolex:sense ?synonymLexeme .
+                        ?synonymLexeme wikibase:lemma ?synonymLemma .
+                      }
+
+                      OPTIONAL {
+                        ?sense wdt:P5137 ?concept .
+                        OPTIONAL { ?concept rdfs:label ?transEn . FILTER(LANG(?transEn) = "en") }
+                        OPTIONAL { ?concept rdfs:label ?transHi . FILTER(LANG(?transHi) = "hi") }
+                        OPTIONAL { ?concept rdfs:label ?transPa . FILTER(LANG(?transPa) = "pa") }
+                        OPTIONAL { ?concept rdfs:label ?transUr . FILTER(LANG(?transUr) = "ur") }
+                        OPTIONAL { ?concept rdfs:label ?transFa . FILTER(LANG(?transFa) = "fa") }
+                      }
+                  }
+                }
+            `;
+
+            const detailsData = await runSPARQL(detailsQuery);
+            const bindings = detailsData.results.bindings;
+
+            // Process Data
+            const uniqueSenses = {};
+            const firstResult = bindings[0];
+            const lexemeUri = firstResult.lexeme.value;
+            const lexemeId = lexemeUri.split('/').pop();
+            
+            document.getElementById('lemmaText').textContent = firstResult.lemma.value;
+            document.getElementById('lexCategory').textContent = firstResult.categoryLabel ? firstResult.categoryLabel.value : "Unknown";
+            document.getElementById('lexId').textContent = lexemeId;
+            document.getElementById('lemmaLink').href = lexemeUri;
+
+            // Render Gender
+            const genderEl = document.getElementById('lexGender');
+            if (firstResult.genderLabel) {
+                genderEl.innerHTML = `⚤ <strong>${firstResult.genderLabel.value}</strong>`;
+                genderEl.style.display = 'flex';
+            }
+
+            // Render Derived From
+            const derivedEl = document.getElementById('lexDerived');
+            if (firstResult.derivedLemma) {
+                derivedEl.innerHTML = `↘ Derived from: <strong>${firstResult.derivedLemma.value}</strong>`;
+                derivedEl.style.display = 'flex';
+            }
+
+            let hasSenses = false;
+            bindings.forEach(row => {
+                if (!row.sense) return;
+                hasSenses = true;
+                const senseId = row.sense.value;
+                
+                if (!uniqueSenses[senseId]) {
+                    uniqueSenses[senseId] = {
+                        gloss: row.gloss ? row.gloss.value : "No English definition available",
+                        synonyms: new Set(),
+                        translations: new Set()
+                    };
+                }
+                
+                if (row.synonymLemma) uniqueSenses[senseId].synonyms.add(row.synonymLemma.value);
+                
+                if (row.transEn) uniqueSenses[senseId].translations.add({lang: "EN", text: row.transEn.value});
+                if (row.transHi) uniqueSenses[senseId].translations.add({lang: "HI", text: row.transHi.value});
+                if (row.transPa) uniqueSenses[senseId].translations.add({lang: "PA", text: row.transPa.value});
+                if (row.transUr) uniqueSenses[senseId].translations.add({lang: "UR", text: row.transUr.value});
+                if (row.transFa) uniqueSenses[senseId].translations.add({lang: "FA", text: row.transFa.value});
+            });
+
+            const container = document.getElementById('sensesContainer');
+            
+            if (!hasSenses) {
+                container.innerHTML = "<p><em>This word has no meanings (senses) added yet.</em></p>";
+            } else {
+                Object.values(uniqueSenses).forEach(sense => {
+                    const div = document.createElement('div');
+                    div.className = 'sense-block';
+                    
+                    let synonymsHtml = sense.synonyms.size ? Array.from(sense.synonyms).join(", ") : "<span style='color: var(--text-secondary)'>None</span>";
+                    let transHtml = "";
+                    if (sense.translations.size) {
+                        transHtml = "<div class='trans-grid'>";
+                        sense.translations.forEach(t => {
+                            transHtml += `<div class="trans-item"><span class="lang-code">${t.lang}</span> ${t.text}</div>`;
+                        });
+                        transHtml += "</div>";
+                    } else {
+                        transHtml = "<span style='color: var(--text-secondary)'>No translations found</span>";
+                    }
+
+                    div.innerHTML = `
+                        <div class="sense-gloss">${sense.gloss}</div>
+                        <div class="meta-group"><div class="meta-label">Synonyms</div><div>${synonymsHtml}</div></div>
+                        <div class="meta-group"><div class="meta-label">Translations</div>${transHtml}</div>
+                    `;
+                    container.appendChild(div);
+                });
+            }
+            resultArea.style.display = 'block';
+
+        } catch (err) {
+            console.error(err);
+            emptyDiv.innerHTML = `<strong>Error:</strong> ${err.message}`;
+            emptyDiv.style.display = 'block';
+        } finally {
+            loader.style.display = 'none';
+            btn.disabled = false;
+        }
+    }
+
+    async function runSPARQL(query) {
+        const url = ENDPOINT + "?query=" + encodeURIComponent(query) + "&format=json" + "&_cb=" + Date.now();
+        const response = await fetch(url);
+        return await response.json();
+    }
+</script>
+
+</body>
+</html>
